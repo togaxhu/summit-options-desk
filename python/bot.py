@@ -40,6 +40,8 @@ def daily_closes(symbol):
     return [float(c) for c in closes if c is not None]
 
 def trend_up(closes):
+    if len(closes) < 20:  # not enough bars for a 20-day mean: no signal
+        return False
     ma5 = sum(closes[-5:]) / 5; ma20 = sum(closes[-20:]) / 20
     return closes[-1] > ma20 and ma5 > ma20
 
@@ -98,7 +100,13 @@ def open_book():
     for u in UNDERLYINGS:
         if u in held_underlyings:
             print(u, "already held, skip"); continue
-        closes = daily_closes(u); spot = closes[-1]; up = trend_up(closes)
+        try:
+            closes = daily_closes(u)
+        except Exception as exc:  # one name's data outage must not
+            print(u, "data error, skip:", exc); continue  # block the book
+        if len(closes) < 20:
+            print(u, "only", len(closes), "closes, skip"); continue
+        spot = closes[-1]; up = trend_up(closes)
         contract = pick_contract(u, spot, up)
         print(u, "spot", spot, "trend_up", up,
               "contract", contract["symbol"] if contract else None)
